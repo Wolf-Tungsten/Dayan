@@ -52,7 +52,8 @@ English Readme is [here](readme.md).
 make deps
 ```
 
-`make deps` 同时初始化所需的嵌套子模块，并应用 WiredRV 补丁。
+`make deps` 同时初始化所需的嵌套子模块，从 OpenDayan 公开仓库检出指定版本的 DRAMsim3。
+如果只运行独立矩阵测试，可跳过此步骤，测试目标会自行初始化 RTL 依赖。
 
 默认单核配置配有 768 KiB URAM，FP8 理论峰值为 2.048 TFLOPS @ 1 GHz。
 
@@ -61,6 +62,13 @@ make deps
 * 运行 `make`（默认目标为 `verilog`）以生成用于仿真的 SystemVerilog 代码，输出位于 `generated/${VERILOG_TOP}-${CONFIG}/`，即 `generated/TestRvtsoc-VerifRvtsocConfig/`。其中的封装子模块（时序 RAM、`EICG_wrapper`）会被移动到 `wrappers/` 子目录，生成元数据（`config.txt`、`version.txt`，以及启用时可获得的 `mem.conf`）写入 `generated/<top>-<config>/info/`。
 * 可用的 `CONFIG` / 顶层模块选项详见 `makefile` 与 `build.mill`。`make verilog` 会传入 `-D abs-path=true` 使生成的 filelist 使用绝对路径。
 * 运行 `make verilog-fpga` 以生成 FPGA 使用的 `RvtsocWrapper` 顶层，它会关闭验证逻辑（`-D dis-verif=true`），输出位于 `generated/RvtsocWrapper-RvtsocConfig/`。
+
+## GRHSIM 与 Verilator 矩阵测试
+
+运行 `make bench-grhsim -j24 SIM_THREADS=16` 直接仿真 FIRRTL，或运行
+`make bench-verilator -j24 SIM_THREADS=16` 仿真 SystemVerilog。
+两者共用裸机矩阵程序并检查全部 256 个输出，无需安装 DRAMsim3 或专用固件工具链。
+依赖和分阶段计时见 [Rvtsoc 测试指南](sim/bench/README.md)。
 
 ## 仿真运行
 

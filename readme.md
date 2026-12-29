@@ -53,7 +53,9 @@ Dayan relies on several git submodules (e.g. `rocket-chip`, `AxiInfra`, `WiredRV
 make deps
 ```
 
-`make deps` also initializes the required nested submodules and applies the WiredRV patch.
+`make deps` also initializes the required nested submodules, including the
+pinned DRAMsim3 revision from OpenDayan. For the standalone matrix benchmark
+you can skip this step: its targets initialize only the RTL dependencies.
 
 The default single-core configuration has 768 KiB of URAM and a theoretical FP8 peak of 2.048 TFLOPS at 1 GHz.
 
@@ -62,6 +64,12 @@ The default single-core configuration has 768 KiB of URAM and a theoretical FP8 
 * Run `make` (the default target is `verilog`) to generate SystemVerilog for simulation. Output is written to `generated/${VERILOG_TOP}-${CONFIG}/`, i.e. `generated/TestRvtsoc-VerifRvtsocConfig/`. Wrapper submodules (sequential RAMs, `EICG_wrapper`) are moved into a `wrappers/` subdirectory, and generation metadata (`config.txt`, `version.txt`, and, when enabled, `mem.conf`) is written under `generated/<top>-<config>/info/`.
 * Run `make verilog-fpga` to generate the FPGA wrapper `RvtsocWrapper` instead. It disables the verification logic (`-D dis-verif=true`) and writes to `generated/RvtsocWrapper-RvtsocConfig/`.
 * Refer to `makefile` and `build.mill` for the available `CONFIG` / top-module options. `make verilog` passes `-D abs-path=true` so paths in the generated filelist are absolute.
+
+## GRHSIM and Verilator matrix benchmark
+
+Run `make bench-grhsim -j24 SIM_THREADS=16` for direct FIRRTL simulation
+or `make bench-verilator -j24 SIM_THREADS=16` for SystemVerilog. See the
+[Rvtsoc benchmark](sim/bench/README.md) for setup, checks and timing.
 
 ## Run Programs by Simulation
 
