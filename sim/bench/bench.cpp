@@ -2,9 +2,11 @@
 #ifdef GRHSIM
 #include "grhsim_Rvtsoc.hpp"
 using Model = GrhSIM_Rvtsoc;
+#define AXI(bus, signal) dut.bus##__DOT__##signal
 #else
 #include "VRvtsoc.h"
 using Model = VRvtsoc;
+#define AXI(bus, signal) dut.bus##_##signal
 #endif
 
 #include <array>
@@ -18,14 +20,8 @@ using Model = VRvtsoc;
 
 using Beat = std::array<uint32_t, 16>;
 
-#ifdef FIRRTL
-#define AXI(bus, signal) dut.bus##__DOT__##signal
-#else
-#define AXI(bus, signal) dut.bus##_##signal
-#endif
-
 struct Soc {
-    Model dut;
+    Model& dut;
     std::array<Beat, 64> code{};
     unsigned cycle = 0;
     unsigned remaining = 0;
@@ -33,7 +29,7 @@ struct Soc {
     uint64_t address = 0;
     unsigned fetches = 0;
 
-    explicit Soc(const char* path) {
+    Soc(Model& model, const char* path) : dut(model) {
         std::ifstream file(path, std::ios::binary);
         file.read(reinterpret_cast<char*>(code.data()), sizeof(code));
         if (!file.eof() || !file.gcount()) throw std::runtime_error("Invalid firmware");
@@ -122,8 +118,16 @@ int operand(unsigned side, unsigned row, unsigned index) {
 }
 
 int main(int argc, char** argv) {
-    if (argc != 2) return 2;
-    Soc soc(argv[1]);
+    if (argc < 2) return 2;
+#ifdef GRHSIM
+    Model::RuntimeOptions options;
+    options.plusargs.assign(argv + 2, argv + argc);
+    Model model(options);
+#else
+    Verilated::commandArgs(argc, argv);
+    Model model;
+#endif
+    Soc soc(model, argv[1]);
     for (unsigned side = 0; side < 2; ++side) {
         for (unsigned offset = 0; offset < 2048; offset += 64) {
             Beat beat{};

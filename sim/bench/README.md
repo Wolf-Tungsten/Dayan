@@ -11,18 +11,17 @@ Clone without `--recursive`. The targets initialize the required submodules.
 Use Linux, Git, GNU Make, Python 3, a JDK (tested with 17), and Clang/LLD
 with the RISC-V backend (tested with LLVM 22.1.8). The first build needs
 network access for Mill, Chisel and dependencies. Install
-[GRHSIM](https://github.com/Wolf-Tungsten/grhsim) (tested with v0.7.2)
+[GRHSIM](https://github.com/Wolf-Tungsten/grhsim) v0.7.3 or later
 and/or Verilator (tested with 5.051 devel). Run from the Dayan root:
 
 ```sh
 make bench-grhsim -j24 SIM_THREADS=16
 make bench-verilator -j24 SIM_THREADS=16
-make bench-grhsim -j24 SIM_THREADS=16 INPUT=sv
 ```
 
-`GRHSIM=/absolute/path/to/grhsim` overrides the executable. The first target
-uses Chisel FIRRTL directly, including inline SV black boxes; it does not
-invoke firtool. The third uses the same SV as Verilator. The simulation
+`GRHSIM=/absolute/path/to/grhsim` overrides the executable. The GRHSIM target
+only accepts Chisel FIRRTL, including inline black boxes; it does not
+invoke firtool. Verilator uses firtool's unmodified SV output. The simulation
 thread count defaults to 16; `-j` limits build jobs, not simulation threads.
 Do not run benchmark targets concurrently.
 
@@ -48,7 +47,7 @@ cycles per second in kHz, not host evaluation calls or NPU FLOPS.
 
 Run each stage separately with an empty absolute `OUT` directory for a cold
 model build. By default the artifacts are under `out/bench`. Keep the same
-`OUT`, `THREADS` and `INPUT` for all stages of a run. Disable compiler caches
+`OUT` and `THREADS` for all stages of a run. Disable compiler caches
 when comparing compilation. For example, from this directory:
 
 ```sh
@@ -61,9 +60,6 @@ time make rtl
 time make vgen
 time make -j24 vbuild
 make vrun
-time make ggen INPUT=sv
-time make -j24 gbuild INPUT=sv
-make grun INPUT=sv
 ```
 
 Mill may reuse a previous elaboration. Alternate the two formats when
@@ -77,11 +73,17 @@ units. Override with `GRHSIM_SCHED=` if unsupported.
 
 ## Compatibility
 
-The benchmark uses generated copies only. The SV path flattens Chisel
-vectors. Both paths select the default plusarg value and inline the ERU
-9×10 signed multiply into its 19-bit destination. The FIRRTL adapter
-expresses async reset annotations on reset arbiters as explicit AsyncReset
-ports. Two ClockGate definitions are normalized to the same simulation
-latch, without defining SYNTHESIS or bypassing clock gates. The matrix
-test does not establish equivalence for other programs or exercise every
-vector and ERU operation.
+Both backends use the same C++ testbench. Rocket Chip's TileLink monitors
+read `+tilelink_timeout=N` via the original inline `$value$plusargs` reader.
+The default is 0 (timeout disabled). The benchmark normally omits FIRRTL
+verification layers, so the timeout logic can be removed as unused. To test
+the watchdog, build once with `make ggen GRHSIM_FLAGS="--firrtl-layer Verification.Assert"`
+and `make -j24 gbuild`, then use `make grun PLUSARGS=+tilelink_timeout=100000`.
+Changing the timeout needs no rebuild.
+
+GRHSIM reads the original `Rvtsoc.fir` directly. This requires support for
+asynchronous `circt.FullResetAnnotation` on the arbiters, equivalent inline
+SV sources sharing a filename, and automatic functions in the ERU.
+Do not define `SYNTHESIS` or `BYPASS_CLOCKGATE`: the two ClockGate definitions
+then disagree. The matrix test does not establish equivalence for other
+programs or exercise every vector and ERU operation.

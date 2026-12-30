@@ -82,7 +82,7 @@ object Main {
       firtoolOpts = Array(
         "--disable-annotation-unknown",
         "--strip-debug-info",
-        if (top == "Rvtsoc") "--preserve-aggregate=none" else "--preserve-aggregate=vec",
+        "--preserve-aggregate=vec",
         "--emit-separate-always-blocks",
         "--split-verilog",
         "--preserve-values=named",

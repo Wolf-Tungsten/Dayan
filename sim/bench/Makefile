@@ -5,14 +5,12 @@ OUT ?= $(DAYAN)/out/bench
 GRHSIM ?= grhsim
 THREADS ?= 16
 VOBJ := $(OUT)/verilator-$(THREADS)
-INPUT ?= firrtl
-ifeq ($(filter firrtl sv,$(INPUT)),)
-$(error INPUT must be firrtl or sv)
+ifeq ($(INPUT),sv)
+$(error INPUT=sv is no longer supported; use the Verilator target for SV)
 endif
-GOBJ := $(OUT)/grhsim-$(THREADS)$(if $(filter sv,$(INPUT)),-sv)
-COMMON := --top-module Rvtsoc --threads $(THREADS) -I$(RTL) -f $(OUT)/rtl.f
+GOBJ := $(OUT)/grhsim-$(THREADS)
 FLAGS := -std=c++20 -O3 -march=native -pthread
-GRHSIM_SCHED ?= $(if $(filter firrtl,$(INPUT)),-mllvm -pre-RA-sched=fast)
+GRHSIM_SCHED ?= -mllvm -pre-RA-sched=fast
 export TMPDIR := $(OUT)/tmp
 
 .PHONY: deps rtl firrtl vgen ggen vbuild gbuild vrun grun verilator grhsim
@@ -28,38 +26,29 @@ verilator: rtl
 	$(MAKE) vbuild
 	$(MAKE) vrun
 
-grhsim: $(if $(filter sv,$(INPUT)),rtl,firrtl)
+grhsim: firrtl
 	$(MAKE) ggen
 	$(MAKE) gbuild
 	$(MAKE) grun
 
-$(OUT)/rtl.f: $(RTL)/filelist.f $(RTL)/dayan_fast_eru.sv $(RTL)/plusarg_reader.v $(RTL)/ClockGate.sv Makefile prepare.py
+vgen: $(RTL)/filelist.f
 	mkdir -p $(TMPDIR)
-	python3 prepare.py $< $(OUT) > $@.tmp
-	mv $@.tmp $@
-
-vgen: $(OUT)/rtl.f
-	verilator --cc $(COMMON) --Mdir $(VOBJ) --timescale 1ns/1ps -Wno-fatal \
+	verilator --cc --top-module Rvtsoc --threads $(THREADS) -I$(RTL) -f $< \
+		--Mdir $(VOBJ) --timescale 1ns/1ps -Wno-fatal \
 		--max-num-width 1048576 -O3 --x-assign fast --x-initial fast \
 		--output-split 10000 --output-split-cfuncs 100 --compiler clang \
 		-CFLAGS "$(FLAGS)" --exe $(CURDIR)/bench.cpp -o sim
 
-ifeq ($(INPUT),sv)
-ggen: $(OUT)/rtl.f
-	$(GRHSIM) --cc $(COMMON) --Mdir $(GOBJ)
-else
 ggen: $(FIR)
 	mkdir -p $(TMPDIR)
-	python3 prepare.py $< > $(OUT)/Rvtsoc.fir
-	$(GRHSIM) --cc --threads $(THREADS) --top-module Rvtsoc --Mdir $(GOBJ) $(OUT)/Rvtsoc.fir
-endif
+	$(GRHSIM) --cc --threads $(THREADS) --top-module Rvtsoc --Mdir $(GOBJ) $(GRHSIM_FLAGS) $<
 
 vbuild:
 	$(MAKE) -C $(VOBJ) -f VRvtsoc.mk CXX=clang++ LINK=clang++
 
 gbuild:
 	$(MAKE) -C $(GOBJ) -f $(CURDIR)/wide.mk CXX=clang++ CXXFLAGS="$(FLAGS) -Wno-psabi" GRHSIM_SCHED="$(GRHSIM_SCHED)"
-	clang++ $(FLAGS) -DGRHSIM $(if $(filter firrtl,$(INPUT)),-DFIRRTL) -I$(GOBJ) bench.cpp $(GOBJ)/libgrhsim_Rvtsoc.a -o $(GOBJ)/sim
+	clang++ $(FLAGS) -DGRHSIM -I$(GOBJ) bench.cpp $(GOBJ)/libgrhsim_Rvtsoc.a -o $(GOBJ)/sim
 
 $(OUT)/mat.bin: mat.cpp workload.h $(addprefix $(DAYAN)/deps/dayan-base/device_tests/instr_enc/,tx_base_enc.h tx_mat_enc.h)
 	mkdir -p $(TMPDIR)
@@ -67,7 +56,7 @@ $(OUT)/mat.bin: mat.cpp workload.h $(addprefix $(DAYAN)/deps/dayan-base/device_t
 		-I$(DAYAN)/deps/dayan-base/device_tests/instr_enc -Wl,-Ttext=0x80000000,--oformat=binary $< -o $@
 
 vrun: $(OUT)/mat.bin
-	$(VOBJ)/sim $<
+	$(VOBJ)/sim $< $(PLUSARGS)
 
 grun: $(OUT)/mat.bin
-	$(GOBJ)/sim $<
+	$(GOBJ)/sim $< $(PLUSARGS)
