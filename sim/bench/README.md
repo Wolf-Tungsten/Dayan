@@ -21,8 +21,11 @@ make bench-verilator -j24 SIM_THREADS=16
 
 `GRHSIM=/absolute/path/to/grhsim` overrides the executable. The GRHSIM target
 only accepts Chisel FIRRTL, including inline black boxes; it does not
-invoke firtool. Verilator uses firtool's unmodified SV output. The simulation
-thread count defaults to 16; `-j` limits build jobs, not simulation threads.
+invoke firtool. A test-only Mill entry point, `dayan.rvtsoc.BenchFirrtl`,
+elaborates `Rvtsoc` directly into `$(OUT)/Rvtsoc.fir`. The original Dayan
+generator and Mill configuration are unchanged. Verilator uses firtool's
+unmodified SV output. The simulation thread count defaults to 16; `-j`
+limits build jobs, not simulation threads.
 Do not run benchmark targets concurrently.
 
 ## What runs
@@ -62,8 +65,9 @@ time make -j24 vbuild
 make vrun
 ```
 
-Mill may reuse a previous elaboration. Alternate the two formats when
-measuring the Chisel stage and check that the generator ran. Use a new
+Mill may reuse a previous SV elaboration. Check the log for a fresh `gen`
+run rather than timing a cache hit.
+The FIRRTL target runs the test entry point on each invocation. Use a new
 output directory when changing compiler flags. Both backends use
 `-O3 -march=native`, no tracing or profile-guided optimization. FIRRTL
 models use Clang's `-mllvm -pre-RA-sched=fast` only for translation units

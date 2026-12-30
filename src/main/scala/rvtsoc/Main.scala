@@ -35,7 +35,6 @@ object Main {
         doc = "top Module or LazyModule"
       ) top: String = "TestRvtsoc",
       @arg(name = "config", doc = "CDE configs") config: String,
-      @arg(name = "firrtl", doc = "emit FIRRTL instead of SystemVerilog") firrtl: String = "false",
       @arg(
         name = "repl-seq-mem",
         doc = "replace sequential memory"
@@ -50,9 +49,8 @@ object Main {
       ) absPath: String = "false",
       @arg(name = "module-prefix", doc = "prefix added to generated Chisel module names")
       modulePrefix: String = ""
-  ): Unit = {
-    val suffix = if (firrtl.toBoolean) "-firrtl" else ""
-    val outputPath = os.pwd / "generated" / s"$top-$config$suffix"
+  ) = {
+    val outputPath = os.pwd / "generated" / s"$top-$config"
     val filelistPath = outputPath / "filelist.f"
     val includelistPath = outputPath / "includelist.f"
     val infoPath = outputPath / "info"
@@ -63,7 +61,7 @@ object Main {
     os.remove.all(outputPath)
     val p: Parameters =
       Class.forName("dayan.rvtsoc.config." + config).newInstance.asInstanceOf[Config]
-    def design(): RawModule =
+    ChiselStage.emitSystemVerilog(
       withModulePrefix(modulePrefix, includeSeparator = false) {
         Class
           .forName("dayan.rvtsoc.top." + top)
@@ -72,13 +70,7 @@ object Main {
           case m: RawModule   => m
           case lm: LazyModule => LazyModule(lm).module
         }
-      }
-    if (firrtl.toBoolean) {
-      ChiselStage.emitCHIRRTLFile(design(), Array("--target-dir", outputPath.toString()))
-      return
-    }
-    ChiselStage.emitSystemVerilog(
-      design(),
+      },
       firtoolOpts = Array(
         "--disable-annotation-unknown",
         "--strip-debug-info",

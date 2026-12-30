@@ -1,7 +1,7 @@
 DAYAN := $(abspath ../..)
 RTL := $(DAYAN)/generated/Rvtsoc-VerifRvtsocConfig
-FIR := $(RTL)-firrtl/Rvtsoc.fir
 OUT ?= $(DAYAN)/out/bench
+FIR := $(OUT)/Rvtsoc.fir
 GRHSIM ?= grhsim
 THREADS ?= 16
 VOBJ := $(OUT)/verilator-$(THREADS)
@@ -18,8 +18,11 @@ deps:
 	mkdir -p $(TMPDIR)
 	$(DAYAN)/scripts/update-submodules.py --rtl-only
 
-rtl firrtl: deps
-	$(MAKE) -C $(DAYAN) verilog VERILOG_TOP=Rvtsoc CONFIG=VerifRvtsocConfig MILL='./mill --no-server' JAVA_OPTS="$(JAVA_OPTS) -Dfirrtl=$(if $(filter firrtl,$@),true,false)"
+rtl: deps
+	$(MAKE) -C $(DAYAN) verilog VERILOG_TOP=Rvtsoc CONFIG=VerifRvtsocConfig MILL='./mill --no-server'
+
+firrtl: deps
+	cd $(DAYAN) && ./mill --no-server test.runMain dayan.rvtsoc.BenchFirrtl "$(OUT)"
 
 verilator: rtl
 	$(MAKE) vgen
